@@ -1,0 +1,6 @@
+allowBuilds:
+  electron: true
+  electron-winstaller: false
+  uiohook-napi: false
+minimumReleaseAgeExclude:
+  - lucide-react@1.90.0

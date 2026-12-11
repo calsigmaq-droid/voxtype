@@ -1,0 +1,50 @@
+flowchart TB
+  subgraph L1["1. 后台常驻与全局触发层"]
+    direction LR
+    TRAY["系统托盘 Tray<br/>无前台静默运行"]
+    HK["全局快捷键服务<br/>uiohook-napi / globalShortcut 自动回退"]
+  end
+
+  subgraph L2["2. 音频采集与预处理层"]
+    direction LR
+    MIC["麦克风采集<br/>AudioWorklet 16kHz Mono PCM16"]
+    VAD["本地 VAD 与静音裁剪<br/>拦截纯静音 / 防幻觉"]
+    ENC["音频封装编码<br/>44B WAV 头 + 裸 Base64<br/>（>45s 自动分段 / MP3）"]
+    MIC --> VAD --> ENC
+  end
+
+  subgraph L3["3. 三模识别与书面化引擎"]
+    direction LR
+    MLLM["默认：多模态大模型<br/>OpenRouter /api/v1/chat/completions<br/>input_audio 一步直出书面语"]
+    CSTT["可选：云端专用 STT<br/>OpenRouter /audio/transcriptions"]
+    LOCAL["可选：本地离线 ASR<br/>sherpa-onnx-node<br/>SenseVoice / Fun-ASR / Qwen3-ASR"]
+  end
+
+  subgraph L4["4. 书面语后处理与词典层"]
+    direction LR
+    RULES["L0 本地规则清洗<br/>个人词典 / 中英排版 / 去口头禅"]
+    LLM2["可选 L1 文本润色<br/>场景预设（通用 / 邮件 / 聊天 / 技术）"]
+    RULES --> LLM2
+  end
+
+  subgraph L5["5. 系统上屏、反馈与持久化"]
+    direction LR
+    HUD["无焦点悬浮 HUD<br/>focusable: false / showInactive"]
+    CLIP["无痕剪贴板注入<br/>快照 → 写入 → 原生粘贴 → 还原"]
+    HIST["历史与加密设置<br/>electron-store + safeStorage"]
+    CLIP --> HIST
+  end
+
+  HK --> MIC
+  ENC --> MLLM
+  ENC --> CSTT
+  VAD --> LOCAL
+
+  MLLM --> RULES
+  CSTT --> RULES
+  LOCAL --> RULES
+
+  RULES --> CLIP
+  LLM2 --> CLIP
+  HK -. 状态同步 .-> HUD
+  L3 -. 进度反馈 .-> HUD

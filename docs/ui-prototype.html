@@ -1,0 +1,2360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoxType 语笔 — 桌面语音输入 UI 交互原型</title>
+  <style>
+    :root {
+      --bg-canvas: #eef1f5;
+      --bg-app: #f7f8fa;
+      --bg-surface: #ffffff;
+      --bg-muted: #f1f3f6;
+      --bg-hover: #edf0f5;
+      --border: #e3e7ee;
+      --border-strong: #cfd6e1;
+      --ink-primary: #111827;
+      --ink-secondary: #4b5563;
+      --ink-muted: #848f9f;
+      --brand: #111827;
+      --brand-hover: #1f2937;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --success: #10b981;
+      --success-soft: #ecfdf5;
+      --warning: #d97706;
+      --warning-soft: #fffbeb;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-window: 0 24px 60px rgba(15, 23, 42, 0.14), 0 2px 10px rgba(15, 23, 42, 0.06);
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-hud: 0 18px 40px rgba(2, 6, 23, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at top left, #f5f7fb 0%, #e7ecf4 100%);
+      color: var(--ink-primary);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 20px 36px;
+      line-height: 1.5;
+    }
+
+    code, .mono {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    /* Prototype Top Switcher */
+    .proto-bar {
+      width: 100%;
+      max-width: 1080px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      border-radius: 14px;
+      padding: 10px 14px;
+      flex-wrap: wrap;
+    }
+
+    .proto-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .proto-badge {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .proto-modes {
+      display: flex;
+      gap: 6px;
+      background: var(--bg-muted);
+      padding: 4px;
+      border-radius: 10px;
+    }
+
+    .proto-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .proto-btn.active {
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+    }
+
+    .view-stage {
+      width: 100%;
+      max-width: 1080px;
+      display: none;
+    }
+
+    .view-stage.active {
+      display: block;
+    }
+
+    /* Desktop App Window Frame */
+    .desktop-window {
+      background: var(--bg-app);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-window);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 700px;
+    }
+
+    .titlebar {
+      height: 40px;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    .traffic-lights {
+      display: flex;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+    .dot.red { background: #ff5f57; }
+    .dot.yellow { background: #febc2e; }
+    .dot.green { background: #28c840; }
+
+    .titlebar-center {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .titlebar-right {
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .app-body {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 224px;
+      background: #ffffff;
+      border-right: 1px solid var(--border);
+      padding: 18px 12px 14px;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 8px 18px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--brand);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1;
+    }
+
+    .nav-item {
+      border: none;
+      background: transparent;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.14s ease;
+    }
+
+    .nav-item:hover {
+      background: var(--bg-hover);
+      color: var(--ink-primary);
+    }
+
+    .nav-item.active {
+      background: var(--brand);
+      color: #ffffff;
+    }
+
+    .nav-item svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .nav-badge {
+      margin-left: auto;
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--bg-muted);
+      color: var(--ink-secondary);
+    }
+
+    .nav-item.active .nav-badge {
+      background: rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+    }
+
+    .sidebar-status {
+      margin-top: 12px;
+      padding: 11px 12px;
+      border-radius: 10px;
+      background: var(--bg-app);
+      border: 1px solid var(--border);
+      font-size: 12px;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+      font-size: 11px;
+      color: #059669;
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+    }
+
+    /* Main Content Area */
+    .main-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 26px 32px 36px;
+    }
+
+    .page {
+      display: none;
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    .page.active {
+      display: block;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+
+    .page-title {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .page-desc {
+      font-size: 13px;
+      color: var(--ink-secondary);
+      margin-top: 3px;
+    }
+
+    /* Common UI Primitives */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      margin-top: 2px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .stat-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .stat-value {
+      font-size: 14px;
+      font-weight: 700;
+      margin-top: 6px;
+      color: var(--ink-primary);
+      word-break: break-all;
+    }
+
+    .stat-meta {
+      font-size: 11px;
+      color: var(--ink-secondary);
+      margin-top: 4px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 13px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: var(--brand);
+      color: #ffffff;
+    }
+    .btn-primary:hover { background: var(--brand-hover); }
+
+    .btn-secondary {
+      background: #ffffff;
+      color: var(--ink-primary);
+      border-color: var(--border-strong);
+    }
+    .btn-secondary:hover { background: var(--bg-muted); }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--ink-secondary);
+    }
+    .btn-ghost:hover { background: var(--bg-muted); color: var(--ink-primary); }
+
+    .btn-danger-soft {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 11px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .tag-dark { background: var(--brand); color: #ffffff; }
+    .tag-blue { background: var(--accent-soft); color: var(--accent); }
+    .tag-green { background: var(--success-soft); color: #047857; }
+    .tag-amber { background: var(--warning-soft); color: var(--warning); }
+    .tag-gray { background: var(--bg-muted); color: var(--ink-secondary); }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+
+    .input, .select, .textarea {
+      width: 100%;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: #ffffff;
+      color: var(--ink-primary);
+      font-size: 13px;
+      padding: 8px 11px;
+      outline: none;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .input-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .input-group .input {
+      flex: 1;
+    }
+
+    /* Segmented Tabs */
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-muted);
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+      margin-bottom: 16px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: #ffffff;
+      color: var(--ink-primary);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Toggle Switch */
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .setting-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .setting-row:first-child {
+      padding-top: 0;
+    }
+
+    .setting-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .setting-hint {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .switch {
+      position: relative;
+      width: 38px;
+      height: 22px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      border: none;
+      cursor: pointer;
+      transition: background 0.16s ease;
+      flex-shrink: 0;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      transition: transform 0.16s ease;
+    }
+
+    .switch.on {
+      background: var(--brand);
+    }
+
+    .switch.on::after {
+      transform: translateX(16px);
+    }
+
+    /* Selectable Model / Preset / Mode Cards */
+    .choice-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 14px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      background: #ffffff;
+    }
+
+    .choice-card:hover {
+      border-color: var(--border-strong);
+      background: #fafbfd;
+    }
+
+    .choice-card.selected {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 1px var(--brand);
+      background: #fafbfe;
+    }
+
+    .model-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .model-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .progress-bar {
+      width: 120px;
+      height: 6px;
+      background: var(--bg-muted);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* History item */
+    .history-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #ffffff;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+    }
+
+    .history-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+
+    .history-text {
+      font-size: 13px;
+      color: var(--ink-primary);
+      line-height: 1.6;
+    }
+
+    .history-raw {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg-app);
+      font-size: 12px;
+      color: var(--ink-secondary);
+      border-left: 3px solid var(--border-strong);
+    }
+
+    .history-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    /* Dictionary Table */
+    .dict-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .dict-table th {
+      text-align: left;
+      font-weight: 600;
+      color: var(--ink-muted);
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dict-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Keycap */
+    .kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 10px;
+      border-radius: 7px;
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      border-bottom-width: 2px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* Simulated Desktop Canvas for HUD & Tray Views */
+    .mock-desktop {
+      position: relative;
+      height: 660px;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-window);
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      background: linear-gradient(135deg, #dbeafe 0%, #ede9fe 48%, #e2e8f0 100%);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .mock-menubar {
+      height: 30px;
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(12px);
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      font-size: 12px;
+    }
+
+    .mock-menubar-left, .mock-menubar-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .mock-editor {
+      width: 78%;
+      max-width: 780px;
+      margin: 42px auto 0;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      overflow: hidden;
+    }
+
+    .mock-editor-head {
+      height: 36px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    .mock-editor-body {
+      padding: 20px 24px;
+      min-height: 280px;
+      font-size: 14px;
+      color: var(--ink-primary);
+      line-height: 1.8;
+    }
+
+    .cursor-blink {
+      display: inline-block;
+      width: 2px;
+      height: 17px;
+      background: var(--accent);
+      vertical-align: middle;
+      margin-left: 2px;
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink {
+      0%, 50% { opacity: 1; }
+      51%, 100% { opacity: 0; }
+    }
+
+    /* HUD Pills */
+    .hud-dock {
+      position: absolute;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .hud-pill {
+      min-width: 340px;
+      max-width: 440px;
+      height: 54px;
+      padding: 0 16px 0 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.92);
+      color: #ffffff;
+      box-shadow: var(--shadow-hud);
+      backdrop-filter: blur(16px);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .hud-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .hud-bars {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      height: 20px;
+    }
+
+    .hud-bar {
+      width: 3px;
+      border-radius: 99px;
+      background: #34d399;
+      animation: wave 0.9s ease-in-out infinite;
+    }
+
+    @keyframes wave {
+      0%, 100% { height: 5px; }
+      50% { height: 18px; }
+    }
+
+    .hud-gallery {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    /* Tray Popover */
+    .tray-popover {
+      position: absolute;
+      top: 38px;
+      right: 22px;
+      width: 286px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      border-radius: 12px;
+      box-shadow: 0 20px 44px rgba(15, 23, 42, 0.22);
+      padding: 10px;
+      font-size: 12px;
+    }
+
+    .tray-section {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tray-section:last-child {
+      border-bottom: none;
+    }
+
+    .tray-btn {
+      width: 100%;
+      border: none;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 8px;
+      border-radius: 7px;
+      font-size: 12px;
+      color: var(--ink-primary);
+      cursor: pointer;
+    }
+
+    .tray-btn:hover {
+      background: var(--bg-muted);
+    }
+
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      background: #111827;
+      color: #ffffff;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 99;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .sub-panel {
+      display: none;
+    }
+    .sub-panel.active {
+      display: block;
+    }
+
+    .callout {
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .callout-blue { background: var(--accent-soft); color: #1e40af; border: 1px solid #bfdbfe; }
+    .callout-green { background: var(--success-soft); color: #065f46; border: 1px solid #a7f3d0; }
+    .callout-amber { background: var(--warning-soft); color: #92400e; border: 1px solid #fcd34d; justify-content: space-between; align-items: center; }
+
+    .notif-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--ink-primary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .notif-btn:hover { background: var(--bg-muted); }
+    .notif-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--warning);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .notif-badge.hidden { display: none; }
+
+    .modal-backdrop, .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(4px);
+      display: none;
+      z-index: 80;
+    }
+    .modal-backdrop.open { display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .drawer-backdrop.open { display: flex; justify-content: flex-end; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 500px;
+      background: #ffffff;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      box-shadow: 0 28px 64px rgba(15, 23, 42, 0.25);
+      padding: 22px;
+    }
+    .notif-drawer {
+      width: 100%;
+      max-width: 400px;
+      height: 100%;
+      background: #ffffff;
+      border-left: 1px solid var(--border);
+      box-shadow: -12px 0 36px rgba(15, 23, 42, 0.16);
+      display: flex;
+      flex-direction: column;
+    }
+    .notif-drawer-head {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .notif-drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .notif-item {
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      padding: 12px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+    .notif-item.read { opacity: 0.72; }
+    .notif-item.warning { background: #fffbeb; border-color: #fde68a; }
+    .notif-item.success { background: #ecfdf5; border-color: #a7f3d0; }
+    .notif-item.info { background: #f8fafc; border-color: var(--border); }
+    .llm-locked { opacity: 0.52; pointer-events: none; filter: grayscale(0.25); }
+
+    @media (max-width: 860px) {
+      .desktop-window { height: auto; }
+      .app-body { flex-direction: column; }
+      .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+      .grid-3, .grid-2, .hud-gallery { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Prototype View Switcher -->
+  <div class="proto-bar">
+    <div class="proto-title">
+      <span>VoxType 语笔 · UI 设计交互原型</span>
+      <span class="proto-badge">纯静态 HTML · 全部页面与按钮可点击</span>
+    </div>
+    <div class="proto-modes">
+      <button class="proto-btn active" onclick="switchStage('stage-main', this)">① 主设置与工作台（6个页面）</button>
+      <button class="proto-btn" onclick="switchStage('stage-hud', this)">② 无焦点悬浮 HUD 胶囊</button>
+      <button class="proto-btn" onclick="switchStage('stage-tray', this)">③ 系统托盘后台菜单</button>
+      <button class="proto-btn" onclick="openOnboarding()">④ 首次启动引导弹窗</button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       STAGE 1: MAIN SETTINGS & WORKSPACE WINDOW
+  ========================================================== -->
+  <section id="stage-main" class="view-stage active">
+    <div class="desktop-window">
+      <div class="titlebar">
+        <div class="traffic-lights">
+          <span class="dot red" title="隐藏到托盘（不退出后台监听）"></span>
+          <span class="dot yellow"></span>
+          <span class="dot green"></span>
+        </div>
+        <div class="titlebar-center">VoxType 语笔 — 桌面语音输入工作台</div>
+        <div class="titlebar-right" style="display:flex; align-items:center; gap:10px;">
+          <button class="notif-btn" onclick="openNotifDrawer()" title="查看全部系统通知与离线模式提示">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            <span>通知</span>
+            <span id="notif-badge" class="notif-badge hidden">0</span>
+          </button>
+          <span>关闭窗口隐藏至托盘</span>
+        </div>
+      </div>
+
+      <div class="app-body">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+          <div class="brand">
+            <div class="brand-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+            </div>
+            <div>
+              <div class="brand-name">VoxType 语笔</div>
+              <div class="brand-sub">v0.1.0 · 全局语音输入</div>
+            </div>
+          </div>
+
+          <nav class="nav-list">
+            <button class="nav-item active" onclick="switchPage('overview', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              <span>运行概览</span>
+            </button>
+            <button class="nav-item" onclick="switchPage('history', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span>听写历史</span>
+              <span class="nav-badge">3</span>
+            </button>
+            <button class="nav-item" onclick="switchPage('shortcuts', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>
+              <span>快捷键</span>
+            </button>
+            <button class="nav-item" onclick="switchPage('models', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>
+              <span>语音模型与 API</span>
+              <span class="nav-badge">默认</span>
+            </button>
+            <button class="nav-item" onclick="switchPage('polish', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+              <span>书面润色与词典</span>
+            </button>
+            <button class="nav-item" onclick="switchPage('general', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+              <span>通用与上屏</span>
+            </button>
+          </nav>
+
+          <div class="sidebar-status">
+            <div class="status-row">
+              <span style="color: var(--ink-secondary);">后台监听</span>
+              <span class="status-pill"><span class="pulse-dot"></span>托盘待命中</span>
+            </div>
+            <div style="font-size: 11px; color: var(--ink-muted);">
+              热键：<span class="mono" id="sidebar-hotkey">右 Option</span> · 多模态模式
+            </div>
+          </div>
+        </aside>
+
+        <!-- Main Pages -->
+        <main class="main-content">
+
+          <!-- PAGE 1: OVERVIEW -->
+          <div id="page-overview" class="page active">
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">运行概览</h1>
+                <p class="page-desc">在任意桌面应用中按下快捷键说话，书面语将直接写入当前光标位置。</p>
+              </div>
+              <button class="btn btn-primary" onclick="runSandboxDemo()">
+                <span>模拟语音输入体验</span>
+              </button>
+            </div>
+
+            <div id="overview-fallback-banner" class="callout callout-amber" style="display:none;">
+              <div>
+                <strong>当前处于本地轻量化离线模式（大模型功能已禁用）：</strong>
+                未填写模型 API Key，已自动回退至本地离线 ASR（SenseVoice-Small）与本地 L0 规则清洗。多模态一步直出与智能场景润色不可用。
+              </div>
+              <button class="btn btn-primary btn-sm" style="flex-shrink:0;" onclick="goToModels()">配置 API Key</button>
+            </div>
+
+            <div class="grid-3">
+              <div class="stat-card">
+                <div class="stat-label">全局触发快捷键</div>
+                <div class="stat-value mono" id="overview-hotkey">按住 右 Option</div>
+                <div class="stat-meta">引擎：uiohook-napi（后台生效）</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">当前识别引擎</div>
+                <div class="stat-value mono" id="overview-model">google/gemini-2.5-flash-lite</div>
+                <div class="stat-meta">OpenRouter 多模态一步直出</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">书面语场景预设</div>
+                <div class="stat-value" id="overview-preset">通用书面语</div>
+                <div class="stat-meta">WAV 16kHz · 本地 VAD 防幻觉</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">系统就绪体检</div>
+                  <div class="card-sub">确保后台全局监听、麦克风收音与跨应用自动粘贴均已授权</div>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="showToast('已完成 3 项环境与连通性检测')">重新检测</button>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">OpenRouter 多模态 API Key</div>
+                  <div class="setting-hint">已通过系统钥匙串（safeStorage）加密保存，Base URL: https://openrouter.ai/api/v1</div>
+                </div>
+                <span id="overview-apikey-tag" class="tag tag-green">已连通 · 312ms</span>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">麦克风访问权限</div>
+                  <div class="setting-hint">当前设备：MacBook Pro 内置麦克风（16 kHz Mono）</div>
+                </div>
+                <span class="tag tag-green">已授权</span>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">辅助功能权限（全局键盘钩子与自动上屏）</div>
+                  <div class="setting-hint">允许在不切换窗口的情况下监听按键并执行自动粘贴</div>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="showToast('已打开系统「隐私与安全性 -> 辅助功能」')">检查 / 前往授权</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">内置语音试写区</div>
+                  <div class="card-sub">将光标放入下方输入框并按下快捷键，或点击右侧按钮查看“口语 → 书面语”演示</div>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="runSandboxDemo()">插入演示结果</button>
+              </div>
+              <textarea id="demo-input" class="textarea" rows="4" placeholder="在此点击获取光标，直接按下快捷键开始说话，整理后的书面语会插入到这里..."></textarea>
+              <div id="demo-meta" style="margin-top: 8px; font-size: 11px; color: var(--ink-muted);">
+                提示：系统会在粘贴后 250ms 自动恢复你原有的剪贴板内容。
+              </div>
+            </div>
+          </div>
+
+          <!-- PAGE 2: HISTORY -->
+          <div id="page-history" class="page">
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">听写历史</h1>
+                <p class="page-desc">本地保存近期语音输入记录，防止目标应用异常导致文字丢失。</p>
+              </div>
+              <button class="btn btn-danger-soft btn-sm" onclick="showToast('已清空演示历史（原型不会真实删除）')">清空历史</button>
+            </div>
+
+            <div class="input-group" style="margin-bottom: 14px;">
+              <input class="input" type="text" placeholder="搜索历史书面语内容、术语或模型名称..." oninput="filterHistory(this.value)" />
+              <select class="select" style="width: 160px;">
+                <option>全部引擎</option>
+                <option>多模态大模型</option>
+                <option>云端专用 STT</option>
+                <option>本地离线 ONNX</option>
+              </select>
+            </div>
+
+            <div id="history-list">
+              <div class="history-item">
+                <div class="history-meta">
+                  <span>今天 14:22 · 录音 8.4s · 已插入到「飞书」</span>
+                  <div>
+                    <span class="tag tag-blue">google/gemini-2.5-flash-lite</span>
+                    <span class="tag tag-gray">邮件与文档</span>
+                  </div>
+                </div>
+                <div class="history-text">各位好，关于 VoxType 桌面端语音输入的技术方案，我们已经完成了开发环境搭建与 OpenRouter 多模态传输调研，明天上午十点同步评审。</div>
+                <div class="history-raw">原始口语对照：嗯，那个各位好，就是关于语笔桌面端语音输入的技术方案，我们今天……不对，已经完成了开发环境搭建，然后还有 OpenRouter 多模态传输调研，明天上午十点我们同步评审一下。</div>
+                <div class="history-actions">
+                  <button class="btn btn-secondary btn-sm" onclick="showToast('已复制到剪贴板')">复制文本</button>
+                  <button class="btn btn-ghost btn-sm llm-repolish-btn" onclick="handleRepolishClick()">换风格重写</button>
+                  <button class="btn btn-ghost btn-sm" onclick="showToast('已删除该条记录')">删除</button>
+                </div>
+              </div>
+
+              <div class="history-item">
+                <div class="history-meta">
+                  <span>今天 11:05 · 录音 5.1s · 已插入到「VS Code」</span>
+                  <div>
+                    <span class="tag tag-blue">qwen/qwen3.8-omni-flash</span>
+                    <span class="tag tag-gray">技术与代码</span>
+                  </div>
+                </div>
+                <div class="history-text">请将音频采集格式统一为 16 kHz 单声道 PCM16，并在上传前通过本地 VAD 裁剪首尾静音。</div>
+                <div class="history-actions">
+                  <button class="btn btn-secondary btn-sm" onclick="showToast('已复制到剪贴板')">复制文本</button>
+                  <button class="btn btn-ghost btn-sm llm-repolish-btn" onclick="handleRepolishClick()">换风格重写</button>
+                  <button class="btn btn-ghost btn-sm" onclick="showToast('已删除该条记录')">删除</button>
+                </div>
+              </div>
+
+              <div class="history-item">
+                <div class="history-meta">
+                  <span>昨天 19:40 · 录音 4.2s · 已插入到「Notion」</span>
+                  <div>
+                    <span class="tag tag-green">SenseVoice-Small (本地离线)</span>
+                    <span class="tag tag-gray">通用书面语</span>
+                  </div>
+                </div>
+                <div class="history-text">在飞机断网环境下切换为本地离线模型，依旧可以正常完成全局语音输入。</div>
+                <div class="history-actions">
+                  <button class="btn btn-secondary btn-sm" onclick="showToast('已复制到剪贴板')">复制文本</button>
+                  <button class="btn btn-ghost btn-sm" onclick="showToast('已删除该条记录')">删除</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PAGE 3: SHORTCUTS -->
+          <div id="page-shortcuts" class="page">
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">快捷键与触发方式</h1>
+                <p class="page-desc">程序无需前台显示，后台常驻即可在任何桌面窗口内响应设定的全局按键。</p>
+              </div>
+              <span class="tag tag-green">监听引擎：uiohook-napi 已运行</span>
+            </div>
+
+            <div class="card">
+              <div class="card-title" style="margin-bottom: 10px;">选择触发交互习惯</div>
+              <div class="grid-3" style="margin-bottom: 0;">
+                <div class="choice-card selected" onclick="selectTriggerMode(this, '按住 右 Option', '右 Option')">
+                  <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <strong style="font-size: 13px;">按住说话</strong>
+                    <span class="tag tag-dark">推荐</span>
+                  </div>
+                  <p style="font-size: 12px; color: var(--ink-secondary); margin-top: 6px;">按住快捷键开始收音，松开即刻识别并插入光标处。</p>
+                </div>
+                <div class="choice-card" onclick="selectTriggerMode(this, '双击 右 Option', '双击 Option')">
+                  <strong style="font-size: 13px;">双击修饰键</strong>
+                  <p style="font-size: 12px; color: var(--ink-secondary); margin-top: 6px;">快速连按两次单键启动长录音，再按一次结束并上屏。</p>
+                </div>
+                <div class="choice-card" onclick="selectTriggerMode(this, 'Cmd/Ctrl + Shift + Space', 'Ctrl+Shift+Space')">
+                  <strong style="font-size: 13px;">组合键切换</strong>
+                  <p style="font-size: 12px; color: var(--ink-secondary); margin-top: 6px;">使用标准系统组合键开/关收音，兼容全部平台与 Wayland。</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">主语音快捷键</div>
+                  <div class="setting-hint">点击右侧按键块后，按下你想绑定的键盘按键即可更新</div>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="kbd" id="recorded-key">Right Option / Alt</span>
+                  <button class="btn btn-secondary btn-sm" id="btn-record-key" onclick="toggleKeyRecord()">重新录制</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">取消本次录音快捷键</div>
+                  <div class="setting-hint">说错或不想上屏时，按下立即丢弃音频并隐藏悬浮胶囊</div>
+                </div>
+                <span class="kbd">Esc</span>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">双击识别时间窗口（毫秒）</div>
+                  <div class="setting-hint">仅在「双击修饰键」模式下生效，默认 320ms</div>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <input type="range" min="180" max="500" value="320" oninput="document.getElementById('dt-val').textContent=this.value+' ms'" />
+                  <span class="mono" id="dt-val" style="font-size:12px; width:54px;">320 ms</span>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">钩子异常自动降级到组合键</div>
+                  <div class="setting-hint">当系统未授予底层钩子权限时，自动切换至 Electron globalShortcut 保底</div>
+                </div>
+                <button class="switch on" onclick="this.classList.toggle('on')"></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- PAGE 4: MODELS & API (CORE PAGE) -->
+          <div id="page-models" class="page">
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">语音模型与 API</h1>
+                <p class="page-desc">默认使用 OpenRouter 多模态大模型一步完成识别与书面化；按需可切换云端 STT 或本地离线模型。</p>
+              </div>
+              <button class="btn btn-secondary btn-sm" onclick="showToast('正在从 https://openrouter.ai/api/v1/models 拉取最新音频多模态模型（共 54 个）')">刷新云端模型</button>
+            </div>
+
+            <div class="segmented">
+              <button class="seg-btn active" onclick="switchEngineTab('panel-multimodal', this)">多模态大模型（默认）</button>
+              <button class="seg-btn" onclick="switchEngineTab('panel-cloud-stt', this)">云端专用 STT API</button>
+              <button class="seg-btn" onclick="switchEngineTab('panel-local-onnx', this)">本地离线 ONNX（按需下载）</button>
+            </div>
+
+            <div id="models-fallback-banner" class="callout callout-amber" style="display:none;">
+              <div>
+                <strong>未配置 API Key：</strong>所有大模型相关功能已禁用，实际听写会自动使用下方「本地离线 ONNX（SenseVoice-Small 轻量化）」。填写并保存 API Key 即可解锁。
+              </div>
+            </div>
+
+            <!-- Sub-panel 1: OpenRouter Multimodal LLM -->
+            <div id="panel-multimodal" class="sub-panel active">
+              <div class="callout callout-blue">
+                <strong>一步直出书面语：</strong> 将 16 kHz 单声道 WAV 编码为裸 Base64 后，通过 <code>input_audio</code> 与书面化 Prompt 一起发送给多模态大模型，单次请求完成听写、去口头禅与自我纠错。
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <div class="card-title">OpenAI / OpenRouter 接口鉴权</div>
+                    <div class="card-sub">API Key 经系统钥匙串（safeStorage）加密保存，仅在主进程发起 HTTPS 请求</div>
+                  </div>
+                  <div style="display:flex; gap:6px;">
+                    <button class="btn btn-primary btn-sm" onclick="saveApiKeyFromSettings()">保存 API Key</button>
+                    <button class="btn btn-secondary btn-sm" onclick="testApiConnection()">测试连接</button>
+                    <button class="btn btn-danger-soft btn-sm" onclick="clearApiKey()">清除（试离线）</button>
+                  </div>
+                </div>
+
+                <div class="grid-2" style="margin-bottom: 12px;">
+                  <div class="field">
+                    <label>Base URL</label>
+                    <input class="input mono" type="text" value="https://openrouter.ai/api/v1" />
+                  </div>
+                  <div class="field">
+                    <label>API Key（OpenRouter / OpenAI 兼容）</label>
+                    <div class="input-group">
+                      <input id="api-key-input" class="input mono" type="password" value="sk-or-v1-9c8a4f2d7e6b103a8f2a" placeholder="输入 sk-or-v1-..." />
+                      <button class="btn btn-secondary btn-sm" onclick="toggleKeyVisibility()">显示</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="grid-2">
+                  <div class="field">
+                    <label>接口协议</label>
+                    <select class="select">
+                      <option value="chat-completions">POST /chat/completions（通用推荐）</option>
+                      <option value="responses">POST /responses（OpenRouter 新版）</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>音频传输格式（Base64 内联）</label>
+                    <select class="select">
+                      <option value="wav">WAV（16kHz 单声道 PCM16 · 100% 兼容推荐）</option>
+                      <option value="mp3">MP3（64kbps 单声道 · 适合长语音省流量）</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="setting-row" style="margin-top: 12px;">
+                  <div>
+                    <div class="setting-label">本地 VAD 静音拦截与首尾裁剪</div>
+                    <div class="setting-hint">有效语音不足 250ms 不发请求，消除静音幻觉并节省 30%~50% 音频 token</div>
+                  </div>
+                  <button class="switch on" onclick="this.classList.toggle('on')"></button>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <div class="card-title">选择多模态音频模型</div>
+                    <div class="card-sub">仅展示支持 audio 输入模态的模型，亦可在下方输入任意模型 Slug</div>
+                  </div>
+                </div>
+
+                <div class="model-list">
+                  <div class="choice-card selected" onclick="selectMultimodalModel(this, 'google/gemini-2.5-flash-lite')">
+                    <div class="model-item">
+                      <div>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                          <strong style="font-size: 13px;">Gemini 2.5 Flash Lite</strong>
+                          <code style="font-size:11px; color: var(--ink-secondary);">google/gemini-2.5-flash-lite</code>
+                          <span class="tag tag-dark">默认推荐</span>
+                        </div>
+                        <div class="setting-hint" style="margin-top: 4px;">低延迟、极低成本，中英混说理解稳定，适合日常高频桌面语音输入。</div>
+                      </div>
+                      <span class="tag tag-green">WAV / MP3</span>
+                    </div>
+                  </div>
+
+                  <div class="choice-card" onclick="selectMultimodalModel(this, 'qwen/qwen3.8-omni-flash')">
+                    <div class="model-item">
+                      <div>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                          <strong style="font-size: 13px;">Qwen 3.8 Omni Flash</strong>
+                          <code style="font-size:11px; color: var(--ink-secondary);">qwen/qwen3.8-omni-flash</code>
+                          <span class="tag tag-blue">中文优势</span>
+                        </div>
+                        <div class="setting-hint" style="margin-top: 4px;">通义全模态轻量版，对中文口语、国内专有名词及地方口音友好。</div>
+                      </div>
+                      <span class="tag tag-green">WAV / MP3</span>
+                    </div>
+                  </div>
+
+                  <div class="choice-card" onclick="selectMultimodalModel(this, 'google/gemini-3.5-flash-lite')">
+                    <div class="model-item">
+                      <div>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                          <strong style="font-size: 13px;">Gemini 3.5 Flash Lite</strong>
+                          <code style="font-size:11px; color: var(--ink-secondary);">google/gemini-3.5-flash-lite</code>
+                        </div>
+                        <div class="setting-hint" style="margin-top: 4px;">新一代轻量多模态模型，长段口述逻辑重组与书面化能力更强。</div>
+                      </div>
+                      <span class="tag tag-green">WAV / MP3</span>
+                    </div>
+                  </div>
+
+                  <div class="choice-card" onclick="selectMultimodalModel(this, 'openai/gpt-audio-mini')">
+                    <div class="model-item">
+                      <div>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                          <strong style="font-size: 13px;">GPT Audio Mini</strong>
+                          <code style="font-size:11px; color: var(--ink-secondary);">openai/gpt-audio-mini</code>
+                        </div>
+                        <div class="setting-hint" style="margin-top: 4px;">OpenAI 原生轻量音频模型，适合双语与纯英文书面表达。</div>
+                      </div>
+                      <span class="tag tag-green">WAV / MP3</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="field" style="margin-top: 14px;">
+                  <label>或手动指定自定义多模态模型 ID</label>
+                  <div class="input-group">
+                    <input class="input mono" type="text" placeholder="例如：mistralai/voxtral-small-24b-2507" />
+                    <button class="btn btn-secondary" onclick="showToast('已应用自定义模型 ID')">应用</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sub-panel 2: Cloud STT -->
+            <div id="panel-cloud-stt" class="sub-panel">
+              <div class="card">
+                <div class="card-title">OpenRouter 专用转写端点（POST /audio/transcriptions）</div>
+                <p class="card-sub" style="margin-bottom: 14px;">共用上方 Base URL 与 API Key，适合需要严格逐字转写后再衔接书面语润色的场景。</p>
+                <div class="grid-2">
+                  <div class="field">
+                    <label>专用 STT 模型</label>
+                    <select class="select">
+                      <option>openai/whisper-large-v3-turbo（均衡推荐）</option>
+                      <option>qwen/qwen-audio-3.1-asr-flash（中文高速）</option>
+                      <option>mistralai/voxtral-mini-transcribe-3-0</option>
+                      <option>google/gemini-3.5-transcribe</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>语言提示</label>
+                    <select class="select">
+                      <option>自动识别（Auto）</option>
+                      <option>中文（zh）</option>
+                      <option>English（en）</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sub-panel 3: Local Offline ONNX -->
+            <div id="panel-local-onnx" class="sub-panel">
+              <div class="callout callout-green">
+                <strong>轻量化设计：</strong> 安装包不内置任何模型权重（推理引擎仅 ~15MB）。仅在你开启离线模式时按需下载模型，并支持闲置自动卸载释放内存。
+              </div>
+
+              <div class="card">
+                <div class="setting-row">
+                  <div>
+                    <div class="setting-label">模型下载源（国内网络加速）</div>
+                    <div class="setting-hint">开启后优先使用 hf-mirror / ModelScope 镜像源断点下载</div>
+                  </div>
+                  <button class="switch on" onclick="this.classList.toggle('on')"></button>
+                </div>
+                <div class="setting-row">
+                  <div>
+                    <div class="setting-label">闲置自动释放模型内存</div>
+                    <div class="setting-hint">长时间未使用离线听写时自动卸载权重，保持后台极低内存占用</div>
+                  </div>
+                  <select class="select" style="width: 150px;">
+                    <option>5 分钟后释放</option>
+                    <option>15 分钟后释放</option>
+                    <option>常驻内存（极速）</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="model-list">
+                <div class="card" style="margin-bottom: 0;">
+                  <div class="model-item">
+                    <div>
+                      <div style="display:flex; align-items:center; gap:8px;">
+                        <strong style="font-size: 13px;">SenseVoice-Small (INT8 ONNX)</strong>
+                        <span class="tag tag-dark">最轻离线推荐</span>
+                        <span class="tag tag-gray">230 MB 磁盘 · ~450 MB 内存</span>
+                      </div>
+                      <div class="setting-hint" style="margin-top: 4px;">中/英/粤/日/韩，非自回归极速 CPU 推理，内置标点与数字规范化。</div>
+                    </div>
+                    <div style="display:flex; gap:6px;">
+                      <button class="btn btn-primary btn-sm" id="dl-sensevoice" onclick="simulateDownload('dl-sensevoice', 'SenseVoice-Small')">下载 230MB</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="card" style="margin-bottom: 0;">
+                  <div class="model-item">
+                    <div>
+                      <div style="display:flex; align-items:center; gap:8px;">
+                        <strong style="font-size: 13px;">FireRedASR2-CTC (INT8 ONNX)</strong>
+                        <span class="tag tag-gray">650 MB 磁盘 · ~1.0 GB 内存</span>
+                      </div>
+                      <div class="setting-hint" style="margin-top: 4px;">工业级高精度中英双语模型，会议口语场景错误率更低。</div>
+                    </div>
+                    <button class="btn btn-secondary btn-sm" id="dl-firered" onclick="simulateDownload('dl-firered', 'FireRedASR2-CTC')">下载 650MB</button>
+                  </div>
+                </div>
+
+                <div class="card" style="margin-bottom: 0;">
+                  <div class="model-item">
+                    <div>
+                      <div style="display:flex; align-items:center; gap:8px;">
+                        <strong style="font-size: 13px;">Fun-ASR-Nano-2512 (INT8 ONNX)</strong>
+                        <span class="tag tag-gray">1.0 GB 磁盘 · ~1.8 GB 内存</span>
+                      </div>
+                      <div class="setting-hint" style="margin-top: 4px;">支持 7 大中文方言与 26 种口音，高噪声环境识别表现突出。</div>
+                    </div>
+                    <button class="btn btn-secondary btn-sm" id="dl-funasr" onclick="simulateDownload('dl-funasr', 'Fun-ASR-Nano')">下载 1.0GB</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PAGE 5: WRITING POLISH & DICTIONARY -->
+          <div id="page-polish" class="page">
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">书面润色与个人词典</h1>
+                <p class="page-desc">把随口说出的零散想法整理成可直接发送的书面文字，并确保专业术语拼写零误差。</p>
+              </div>
+            </div>
+
+            <div id="polish-fallback-banner" class="callout callout-amber" style="display:none;">
+              <div>
+                <strong>大模型书面语润色已锁定：</strong>未配置 API Key，场景预设与大模型重写不可用，当前仅保留本地 L0 规则清洗与个人词典。
+              </div>
+              <button class="btn btn-primary btn-sm" style="flex-shrink:0;" onclick="goToModels()">填写 API Key</button>
+            </div>
+
+            <div class="card" id="polish-llm-card">
+              <div class="card-title" style="margin-bottom: 10px;">书面化场景预设</div>
+              <div class="grid-2">
+                <div class="choice-card selected" onclick="selectPreset(this, '通用书面语')">
+                  <strong style="font-size: 13px;">通用书面语</strong>
+                  <div class="setting-hint" style="margin-top:4px;">去除嗯/啊/那个等语气词与重复，修正标点，忠实原意。</div>
+                </div>
+                <div class="choice-card" onclick="selectPreset(this, '邮件与文档')">
+                  <strong style="font-size: 13px;">邮件与文档</strong>
+                  <div class="setting-hint" style="margin-top:4px;">措辞正式克制、结构紧凑，适合周报、方案与工作邮件。</div>
+                </div>
+                <div class="choice-card" onclick="selectPreset(this, '即时通讯')">
+                  <strong style="font-size: 13px;">即时通讯</strong>
+                  <div class="setting-hint" style="margin-top:4px;">精炼自然不过度书面化，适合飞书、微信与 Slack 沟通。</div>
+                </div>
+                <div class="choice-card" onclick="selectPreset(this, '技术与代码')">
+                  <strong style="font-size: 13px;">技术与代码</strong>
+                  <div class="setting-hint" style="margin-top:4px;">严格保留 API、库名、命令行与大小写规范，中英自动留白。</div>
+                </div>
+              </div>
+
+              <div class="setting-row" style="margin-top: 12px;">
+                <div>
+                  <div class="setting-label">本地 L0 排版兜底（0ms 离线生效）</div>
+                  <div class="setting-hint">自动在中英文与数字之间加空格、清理多余标点</div>
+                </div>
+                <button class="switch on" onclick="this.classList.toggle('on')"></button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">个人词典与术语映射</div>
+                  <div class="card-sub">词条会同步注入多模态 Prompt 与本地替换规则，确保人名、产品名与代码术语准确</div>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="showToast('已导出 JSON 词典模板')">导入 / 导出</button>
+              </div>
+
+              <div class="input-group" style="margin-bottom: 12px;">
+                <input id="dict-spoken" class="input" type="text" placeholder="口语读法 / 易错词（如：雪帕）" />
+                <input id="dict-written" class="input" type="text" placeholder="标准书面拼写（如：sherpa-onnx）" />
+                <button class="btn btn-primary" onclick="addDictEntry()">添加词条</button>
+              </div>
+
+              <table class="dict-table">
+                <thead>
+                  <tr>
+                    <th>口语 / 易错识别</th>
+                    <th>标准书面语</th>
+                    <th style="width: 72px;">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="dict-tbody">
+                  <tr>
+                    <td>语笔</td>
+                    <td class="mono">VoxType</td>
+                    <td><button class="btn btn-ghost btn-sm" onclick="this.closest('tr').remove()">删除</button></td>
+                  </tr>
+                  <tr>
+                    <td>雪帕引擎</td>
+                    <td class="mono">sherpa-onnx</td>
+                    <td><button class="btn btn-ghost btn-sm" onclick="this.closest('tr').remove()">删除</button></td>
+                  </tr>
+                  <tr>
+                    <td>欧鹏路由</td>
+                    <td class="mono">OpenRouter</td>
+                    <td><button class="btn btn-ghost btn-sm" onclick="this.closest('tr').remove()">删除</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- PAGE 6: GENERAL & INJECTION -->
+          <div id="page-general" class="page">
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">通用与上屏行为</h1>
+                <p class="page-desc">控制后台静默运行、麦克风设备与跨应用输入框文本写入策略。</p>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title" style="margin-bottom: 8px;">应用常驻与交互反馈</div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">开机自动启动</div>
+                  <div class="setting-hint">登录桌面后自动在系统托盘启动监听</div>
+                </div>
+                <button class="switch on" onclick="this.classList.toggle('on')"></button>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">启动时隐藏主窗口（静默驻留托盘）</div>
+                  <div class="setting-hint">无需前台显示，随时通过快捷键直接语音输入</div>
+                </div>
+                <button class="switch on" onclick="this.classList.toggle('on')"></button>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">显示无焦点悬浮 HUD 胶囊</div>
+                  <div class="setting-hint">录音与润色期间在屏幕底部轻量提示，绝不抢占当前输入框焦点</div>
+                </div>
+                <button class="switch on" onclick="this.classList.toggle('on')"></button>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">麦克风输入设备</div>
+                  <div class="setting-hint">切换外接降噪麦克风或蓝牙耳机</div>
+                </div>
+                <select class="select" style="width: 240px;">
+                  <option>系统默认（MacBook Pro 麦克风）</option>
+                  <option>AirPods Pro（免提）</option>
+                  <option>Shure MV7 USB</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title" style="margin-bottom: 8px;">活跃输入框文本插入策略</div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">上屏后自动恢复原剪贴板</div>
+                  <div class="setting-hint">采用“快照 → 粘贴 → 250ms 后还原”，不覆盖你之前复制的内容</div>
+                </div>
+                <button class="switch on" onclick="this.classList.toggle('on')"></button>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">粘贴触发前延迟</div>
+                  <div class="setting-hint">部分重型 Electron / 远程桌面窗口可适当调大以保证稳定上屏</div>
+                </div>
+                <select class="select" style="width: 140px;">
+                  <option>40 ms（极速）</option>
+                  <option selected>60 ms（推荐）</option>
+                  <option>120 ms（兼容）</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-label">Linux 终端窗口自动改用 Ctrl+Shift+V</div>
+                  <div class="setting-hint">识别到 Terminal / Alacritty / Warp 时自动切换粘贴组合键</div>
+                </div>
+                <button class="switch on" onclick="this.classList.toggle('on')"></button>
+              </div>
+            </div>
+          </div>
+
+        </main>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       STAGE 2: FLOATING HUD OVERLAY PREVIEW
+  ========================================================== -->
+  <section id="stage-hud" class="view-stage">
+    <div class="mock-desktop">
+      <div class="mock-menubar">
+        <div class="mock-menubar-left">
+          <strong>飞书文档</strong>
+          <span>文件</span><span>编辑</span><span>视图</span>
+        </div>
+        <div class="mock-menubar-right">
+          <span style="color:#34d399;">● VoxType 后台监听</span>
+          <span>14:30</span>
+        </div>
+      </div>
+
+      <div class="mock-editor">
+        <div class="mock-editor-head">
+          <span>产品周报 — Q4 桌面端语音输入进展</span>
+          <span class="tag tag-blue">光标活跃中（未被 HUD 抢占焦点）</span>
+        </div>
+        <div class="mock-editor-body">
+          <p style="color: var(--ink-secondary); margin-bottom: 12px;">本周核心进展如下：</p>
+          <p id="hud-editor-text">1. 已完成 Electron + TypeScript 开发环境初始化，并确定以 OpenRouter 多模态大模型作为默认语音书面化方案。<span class="cursor-blink"></span></p>
+        </div>
+      </div>
+
+      <!-- Interactive Live HUD Pill -->
+      <div class="hud-dock">
+        <div style="display:flex; gap:6px; background:rgba(255,255,255,0.85); padding:5px; border-radius:10px; backdrop-filter:blur(8px);">
+          <button class="btn btn-sm btn-primary" onclick="setHudState('listening')">① 正在收音</button>
+          <button class="btn btn-sm btn-secondary" onclick="setHudState('processing')">② 识别并润色中</button>
+          <button class="btn btn-sm btn-secondary" onclick="setHudState('done')">③ 已插入光标</button>
+          <button class="btn btn-sm btn-secondary" onclick="setHudState('error')">④ 异常提示</button>
+        </div>
+
+        <div class="hud-pill" id="live-hud">
+          <div class="hud-icon" id="hud-icon" style="background: #10b981; color: #052e16;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+          </div>
+          <div style="flex:1; min-width:0;">
+            <div id="hud-title" style="font-size: 13px; font-weight: 600;">正在聆听，松开 右 Option 立即上屏</div>
+            <div id="hud-sub" style="font-size: 11px; color: #94a3b8;">Gemini 2.5 Flash Lite · 通用书面语 · Esc 取消</div>
+          </div>
+          <div class="hud-bars" id="hud-bars">
+            <span class="hud-bar" style="animation-delay:0s"></span>
+            <span class="hud-bar" style="animation-delay:0.15s"></span>
+            <span class="hud-bar" style="animation-delay:0.3s"></span>
+            <span class="hud-bar" style="animation-delay:0.45s"></span>
+            <span class="hud-bar" style="animation-delay:0.2s"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       STAGE 3: SYSTEM TRAY MENU PREVIEW
+  ========================================================== -->
+  <section id="stage-tray" class="view-stage">
+    <div class="mock-desktop">
+      <div class="mock-menubar">
+        <div class="mock-menubar-left">
+          <strong>Finder / 桌面</strong>
+          <span style="opacity:0.7;">（VoxType 无任何前台窗口，仅常驻状态栏）</span>
+        </div>
+        <div class="mock-menubar-right">
+          <span style="background:rgba(255,255,255,0.2); padding:2px 8px; border-radius:5px; font-weight:600;">🎙 VoxType</span>
+          <span>Wi-Fi</span>
+          <span>14:32</span>
+        </div>
+      </div>
+
+      <div class="tray-popover">
+        <div class="tray-section">
+          <div style="display:flex; align-items:center; justify-content:space-between;">
+            <strong>VoxType 语笔</strong>
+            <span class="tag tag-green">监听中</span>
+          </div>
+          <div style="font-size:11px; color:var(--ink-muted); margin-top:3px;">
+            快捷键：按住 右 Option · Gemini 2.5 Flash Lite
+          </div>
+        </div>
+
+        <div class="tray-section">
+          <div style="font-size:10px; color:var(--ink-muted); padding:2px 8px 4px; font-weight:600;">快速切换书面语风格</div>
+          <button class="tray-btn" onclick="showToast('托盘已切换：通用书面语')"><span>✓ 通用书面语</span><span style="color:var(--ink-muted);">默认</span></button>
+          <button class="tray-btn" onclick="showToast('托盘已切换：邮件与文档')"><span>&nbsp;&nbsp; 邮件与文档</span></button>
+          <button class="tray-btn" onclick="showToast('托盘已切换：即时通讯')"><span>&nbsp;&nbsp; 即时通讯</span></button>
+          <button class="tray-btn" onclick="showToast('托盘已切换：技术与代码')"><span>&nbsp;&nbsp; 技术与代码</span></button>
+        </div>
+
+        <div class="tray-section">
+          <div style="font-size:10px; color:var(--ink-muted); padding:2px 8px 4px; font-weight:600;">识别模式</div>
+          <button class="tray-btn" onclick="showToast('当前使用：OpenRouter 多模态大模型')"><span>✓ 多模态大模型（云端）</span></button>
+          <button class="tray-btn" onclick="showToast('已切换：本地离线 SenseVoice')"><span>&nbsp;&nbsp; 本地离线模型</span></button>
+        </div>
+
+        <div class="tray-section">
+          <button class="tray-btn" onclick="switchStage('stage-main', document.querySelectorAll('.proto-btn')[0])">
+            <span>打开设置与历史工作台…</span>
+            <span class="mono" style="color:var(--ink-muted);">⌘,</span>
+          </button>
+          <button class="tray-btn" onclick="showToast('已暂停全局快捷键监听')">
+            <span>暂停全局快捷键监听</span>
+          </button>
+          <button class="tray-btn" style="color: var(--danger);" onclick="showToast('触发完全退出进程')">
+            <span>退出 VoxType</span>
+            <span class="mono">⌘Q</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- First-Run Onboarding Modal -->
+  <div id="onboarding-modal" class="modal-backdrop open">
+    <div class="modal-card">
+      <div style="display:flex; gap:12px; align-items:flex-start;">
+        <div class="brand-icon" style="width:38px; height:38px; border-radius:11px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+        </div>
+        <div>
+          <h2 style="font-size:17px; font-weight:700;">欢迎使用 VoxType 语笔</h2>
+          <p style="font-size:12px; color:var(--ink-secondary); margin-top:4px;">
+            首次使用请配置 OpenRouter / OpenAI 兼容模型 API Key，以启用默认<strong>多模态大模型一步直出书面语</strong>与智能润色功能。
+          </p>
+        </div>
+      </div>
+
+      <div style="margin-top:16px; display:flex; flex-direction:column; gap:12px;">
+        <div class="field">
+          <label>Base URL</label>
+          <input id="ob-base-url" class="input mono" type="text" value="https://openrouter.ai/api/v1" />
+        </div>
+        <div class="field">
+          <label>模型 API Key（系统钥匙串 safeStorage 本地加密）</label>
+          <input id="ob-api-key" class="input mono" type="password" placeholder="输入 sk-or-v1-... 或留空体验离线降级" />
+        </div>
+        <div class="callout callout-amber" style="margin-bottom:0;">
+          <div>
+            <strong>未输入或拒绝配置 API Key 时：</strong>自动默认使用<strong>本地离线轻量化 ASR（SenseVoice-Small）</strong>，且<strong>所有大模型相关功能（多模态识别、场景润色、换风格重写）均无法使用</strong>，并在右上角通知中心给出完整提醒。
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:18px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <button class="btn btn-secondary" onclick="declineOnboarding()">暂不配置，使用本地轻量化离线 ASR</button>
+        <button class="btn btn-primary" onclick="completeOnboarding()">保存并启用多模态大模型</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Center Drawer -->
+  <div id="notif-drawer" class="drawer-backdrop" onclick="if(event.target===this) closeNotifDrawer()">
+    <div class="notif-drawer">
+      <div class="notif-drawer-head">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <strong style="font-size:14px;">通知中心</strong>
+          <span id="drawer-unread-pill" class="tag tag-amber">0 条未读</span>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-ghost btn-sm" onclick="markAllNotifsRead()">全部已读</button>
+          <button class="btn btn-ghost btn-sm" onclick="clearNotifs()">清空</button>
+          <button class="btn btn-ghost btn-sm" onclick="closeNotifDrawer()">关闭</button>
+        </div>
+      </div>
+      <div id="notif-list" class="notif-drawer-body"></div>
+    </div>
+  </div>
+
+  <script>
+    let hasApiKey = false;
+    let notifications = [];
+
+    function pushNotification(item) {
+      if (item.code) {
+        notifications = notifications.filter(n => n.code !== item.code);
+      }
+      notifications.unshift({
+        id: String(Date.now()) + Math.random().toString(16).slice(2, 6),
+        read: false,
+        time: '刚刚',
+        ...item
+      });
+      renderNotifications();
+    }
+
+    function removeNotificationByCode(code) {
+      notifications = notifications.filter(n => n.code !== code);
+      renderNotifications();
+    }
+
+    function renderNotifications() {
+      const unread = notifications.filter(n => !n.read).length;
+      const badge = document.getElementById('notif-badge');
+      badge.textContent = unread;
+      badge.classList.toggle('hidden', unread === 0);
+      document.getElementById('drawer-unread-pill').textContent = unread + ' 条未读';
+
+      const listEl = document.getElementById('notif-list');
+      if (!notifications.length) {
+        listEl.innerHTML = '<div style="text-align:center; color:var(--ink-muted); padding:48px 16px; font-size:12px;">暂无系统通知</div>';
+        return;
+      }
+      listEl.innerHTML = notifications.map(n => `
+        <div class="notif-item ${n.level} ${n.read ? 'read' : ''}" onclick="markNotifRead('${n.id}')">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+            <strong>${n.title}</strong>
+            <span style="font-size:10px; color:var(--ink-muted);">${n.time}</span>
+          </div>
+          <div style="color:var(--ink-secondary); line-height:1.55;">${n.message}</div>
+          ${n.actionLabel ? `<div style="margin-top:8px; text-align:right;"><button class="btn btn-primary btn-sm" onclick="event.stopPropagation(); handleNotifAction('${n.actionType}')">${n.actionLabel}</button></div>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function markNotifRead(id) {
+      notifications = notifications.map(n => n.id === id ? { ...n, read: true } : n);
+      renderNotifications();
+    }
+
+    function markAllNotifsRead() {
+      notifications = notifications.map(n => ({ ...n, read: true }));
+      renderNotifications();
+    }
+
+    function clearNotifs() {
+      notifications = [];
+      renderNotifications();
+    }
+
+    function openNotifDrawer() {
+      document.getElementById('notif-drawer').classList.add('open');
+    }
+
+    function closeNotifDrawer() {
+      document.getElementById('notif-drawer').classList.remove('open');
+    }
+
+    function openOnboarding() {
+      document.getElementById('onboarding-modal').classList.add('open');
+    }
+
+    function goToModels(localTab) {
+      closeNotifDrawer();
+      const navBtns = document.querySelectorAll('.nav-item');
+      switchPage('models', navBtns[3]);
+      if (localTab) {
+        const segBtns = document.querySelectorAll('.seg-btn');
+        switchEngineTab('panel-local-onnx', segBtns[2]);
+      }
+    }
+
+    function handleNotifAction(type) {
+      if (type === 'open-models') goToModels(false);
+      if (type === 'open-local-models') goToModels(true);
+    }
+
+    function syncApiKeyState(configured) {
+      hasApiKey = configured;
+      document.getElementById('overview-fallback-banner').style.display = configured ? 'none' : 'flex';
+      document.getElementById('models-fallback-banner').style.display = configured ? 'none' : 'flex';
+      document.getElementById('polish-fallback-banner').style.display = configured ? 'none' : 'flex';
+      document.getElementById('polish-llm-card').classList.toggle('llm-locked', !configured);
+
+      const tag = document.getElementById('overview-apikey-tag');
+      const modelEl = document.getElementById('overview-model');
+      const presetEl = document.getElementById('overview-preset');
+      if (configured) {
+        tag.className = 'tag tag-green';
+        tag.textContent = '已连通 · 312ms';
+        modelEl.textContent = 'google/gemini-2.5-flash-lite';
+        presetEl.textContent = '通用书面语';
+        removeNotificationByCode('offline-fallback');
+        removeNotificationByCode('local-model-tip');
+      } else {
+        tag.className = 'tag tag-amber';
+        tag.textContent = '未配置（本地轻量化离线）';
+        modelEl.textContent = 'sensevoice-small-int8';
+        presetEl.textContent = '本地 L0 规则清洗（大模型已禁用）';
+        pushNotification({
+          code: 'offline-fallback',
+          level: 'warning',
+          title: '当前处于本地轻量化离线模式（大模型功能已禁用）',
+          message: '您暂未完成模型 API Key 配置，已自动回退至本地离线轻量化 ASR（SenseVoice-Small）。多模态识别、场景润色与历史重写功能不可用。',
+          actionLabel: '前往配置 API Key',
+          actionType: 'open-models'
+        });
+        pushNotification({
+          code: 'local-model-tip',
+          level: 'info',
+          title: '可按需下载本地轻量化离线模型（~230 MB）',
+          message: '在离线模式下可前往「语音模型与 API -> 本地离线 ONNX」一键下载 SenseVoice-Small，闲置自动释放内存。',
+          actionLabel: '管理离线模型',
+          actionType: 'open-local-models'
+        });
+      }
+
+      document.querySelectorAll('.llm-repolish-btn').forEach(btn => {
+        btn.textContent = configured ? '换风格重写' : '🔒 换风格重写（需 API Key）';
+      });
+    }
+
+    function completeOnboarding() {
+      const key = document.getElementById('ob-api-key').value.trim();
+      if (!key) {
+        showToast('请输入 API Key，或点击左侧按钮使用本地轻量化离线模式');
+        return;
+      }
+      document.getElementById('api-key-input').value = key;
+      document.getElementById('onboarding-modal').classList.remove('open');
+      syncApiKeyState(true);
+      pushNotification({
+        level: 'success',
+        title: 'API Key 已加密保存，多模态大模型已就绪',
+        message: '当前默认使用 OpenRouter google/gemini-2.5-flash-lite，支持一步直出书面语。'
+      });
+      showToast('已完成首次配置，多模态大模型已启用');
+    }
+
+    function declineOnboarding() {
+      document.getElementById('api-key-input').value = '';
+      document.getElementById('onboarding-modal').classList.remove('open');
+      syncApiKeyState(false);
+      showToast('已切换本地轻量化离线 ASR（大模型功能已禁用，详见右上角通知）');
+    }
+
+    function saveApiKeyFromSettings() {
+      const key = document.getElementById('api-key-input').value.trim();
+      if (!key) {
+        syncApiKeyState(false);
+        showToast('API Key 为空，保持本地轻量化离线模式');
+        return;
+      }
+      syncApiKeyState(true);
+      pushNotification({
+        level: 'success',
+        title: '模型 API Key 已更新',
+        message: '已解锁多模态大模型一步直出书面语与智能润色功能。'
+      });
+      showToast('API Key 已加密保存');
+    }
+
+    function clearApiKey() {
+      document.getElementById('api-key-input').value = '';
+      syncApiKeyState(false);
+      showToast('已清除 API Key，自动回退至本地轻量化离线模式');
+    }
+
+    function handleRepolishClick() {
+      if (!hasApiKey) {
+        showToast('未配置 API Key，大模型换风格重写功能已禁用');
+        openNotifDrawer();
+        return;
+      }
+      showToast('已用「即时通讯」预设重新润色');
+    }
+
+    renderNotifications();
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    function switchStage(stageId, btn) {
+      document.querySelectorAll('.view-stage').forEach(s => s.classList.remove('active'));
+      document.getElementById(stageId).classList.add('active');
+      document.querySelectorAll('.proto-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    function switchPage(pageId, btn) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.getElementById('page-' + pageId).classList.add('active');
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    function switchEngineTab(panelId, btn) {
+      document.querySelectorAll('.sub-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById(panelId).classList.add('active');
+      document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    function selectTriggerMode(card, label, shortLabel) {
+      card.parentElement.querySelectorAll('.choice-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      document.getElementById('overview-hotkey').textContent = label;
+      document.getElementById('sidebar-hotkey').textContent = shortLabel;
+      showToast('触发模式已切换为：' + label);
+    }
+
+    function selectMultimodalModel(card, modelId) {
+      card.parentElement.querySelectorAll('.choice-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      document.getElementById('overview-model').textContent = modelId;
+      showToast('默认多模态模型已切换为：' + modelId);
+    }
+
+    function selectPreset(card, name) {
+      card.parentElement.querySelectorAll('.choice-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      document.getElementById('overview-preset').textContent = name;
+      showToast('书面语预设已切换为：' + name);
+    }
+
+    function toggleKeyVisibility() {
+      const input = document.getElementById('api-key-input');
+      input.type = input.type === 'password' ? 'text' : 'password';
+    }
+
+    function testApiConnection() {
+      showToast('正在测试 OpenRouter 连接（https://openrouter.ai/api/v1）...');
+      setTimeout(() => {
+        showToast('连接成功：API Key 有效，音频多模态可用（延迟 295ms）');
+      }, 700);
+    }
+
+    let recordingKey = false;
+    function toggleKeyRecord() {
+      const btn = document.getElementById('btn-record-key');
+      const kbd = document.getElementById('recorded-key');
+      recordingKey = !recordingKey;
+      if (recordingKey) {
+        btn.textContent = '等待按键...';
+        kbd.textContent = '请按下键盘任意键';
+      } else {
+        btn.textContent = '重新录制';
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (!recordingKey) return;
+      e.preventDefault();
+      const parts = [];
+      if (e.metaKey) parts.push('Cmd');
+      if (e.ctrlKey) parts.push('Ctrl');
+      if (e.altKey) parts.push('Alt/Option');
+      if (e.shiftKey) parts.push('Shift');
+      const keyName = e.code.replace('Key', '');
+      if (!['MetaLeft','MetaRight','ControlLeft','ControlRight','AltLeft','AltRight','ShiftLeft','ShiftRight'].includes(e.code)) {
+        parts.push(keyName);
+      }
+      const combo = parts.join(' + ') || e.code;
+      document.getElementById('recorded-key').textContent = combo;
+      document.getElementById('btn-record-key').textContent = '重新录制';
+      document.getElementById('overview-hotkey').textContent = combo;
+      document.getElementById('sidebar-hotkey').textContent = combo;
+      recordingKey = false;
+      showToast('已录制新全局快捷键：' + combo);
+    });
+
+    function runSandboxDemo() {
+      const box = document.getElementById('demo-input');
+      const meta = document.getElementById('demo-meta');
+      box.value = '';
+      meta.textContent = '🎙 正在模拟收音（16kHz Mono WAV）→ 经 OpenRouter Gemini 2.5 Flash Lite 一步整理书面语...';
+      setTimeout(() => {
+        box.value = '本次技术方案默认采用 OpenRouter 多模态大模型直出书面语，同时保留按需下载的本地离线模型，保证安装包轻巧且支持断网场景。';
+        meta.textContent = '✓ 已写入光标位置（原始口语 6.2s · 静音裁剪后 4.8s · 总耗时 0.92s · 原剪贴板已恢复）';
+        showToast('模拟书面语已插入测试框');
+      }, 650);
+    }
+
+    function simulateDownload(btnId, name) {
+      const btn = document.getElementById(btnId);
+      if (btn.dataset.done === '1') {
+        showToast('已切换当前离线模型为：' + name);
+        return;
+      }
+      let p = 0;
+      btn.disabled = true;
+      const timer = setInterval(() => {
+        p += 25;
+        btn.textContent = '下载中 ' + p + '%';
+        if (p >= 100) {
+          clearInterval(timer);
+          btn.disabled = false;
+          btn.dataset.done = '1';
+          btn.className = 'btn btn-secondary btn-sm';
+          btn.textContent = '设为当前模型';
+          showToast(name + ' 下载并校验完成，可随时离线使用');
+        }
+      }, 260);
+    }
+
+    function addDictEntry() {
+      const s = document.getElementById('dict-spoken');
+      const w = document.getElementById('dict-written');
+      if (!s.value.trim() || !w.value.trim()) {
+        showToast('请填写口语读法与标准书面拼写');
+        return;
+      }
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${s.value.trim()}</td><td class="mono">${w.value.trim()}</td><td><button class="btn btn-ghost btn-sm" onclick="this.closest('tr').remove()">删除</button></td>`;
+      document.getElementById('dict-tbody').prepend(tr);
+      s.value = '';
+      w.value = '';
+      showToast('词条已添加，下次语音输入立即生效');
+    }
+
+    function filterHistory(keyword) {
+      const q = keyword.trim().toLowerCase();
+      document.querySelectorAll('#history-list .history-item').forEach(item => {
+        item.style.display = item.textContent.toLowerCase().includes(q) ? 'block' : 'none';
+      });
+    }
+
+    function setHudState(state) {
+      const icon = document.getElementById('hud-icon');
+      const title = document.getElementById('hud-title');
+      const sub = document.getElementById('hud-sub');
+      const bars = document.getElementById('hud-bars');
+      const editor = document.getElementById('hud-editor-text');
+
+      if (state === 'listening') {
+        icon.style.background = '#10b981';
+        icon.style.color = '#052e16';
+        title.textContent = '正在聆听，松开 右 Option 立即上屏';
+        sub.textContent = 'Gemini 2.5 Flash Lite · 通用书面语 · Esc 取消';
+        bars.style.display = 'flex';
+      } else if (state === 'processing') {
+        icon.style.background = '#2563eb';
+        icon.style.color = '#ffffff';
+        title.textContent = '正在多模态识别并整理为书面语…';
+        sub.textContent = '已裁剪静音（WAV 16kHz · 148 KB）';
+        bars.style.display = 'none';
+      } else if (state === 'done') {
+        icon.style.background = '#059669';
+        icon.style.color = '#ffffff';
+        title.textContent = '✓ 已写入当前输入框';
+        sub.textContent = '“2. 下一步将基于确认后的 UI 原型进入核心功能开发。”';
+        bars.style.display = 'none';
+        editor.innerHTML = '1. 已完成 Electron + TypeScript 开发环境初始化，并确定以 OpenRouter 多模态大模型作为默认语音书面化方案。<br/>2. 下一步将基于确认后的 UI 原型进入核心功能开发。<span class="cursor-blink"></span>';
+      } else {
+        icon.style.background = '#dc2626';
+        icon.style.color = '#ffffff';
+        title.textContent = '未配置 OpenRouter API Key';
+        sub.textContent = '请点击系统托盘 -> 设置 -> 语音模型与 API 填写密钥';
+        bars.style.display = 'none';
+      }
+    }
+  </script>
+</body>
+</html>

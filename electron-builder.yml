@@ -1,0 +1,48 @@
+appId: com.voxtype.desktop
+productName: VoxType
+afterPack: scripts/after-pack.cjs
+compression: normal
+directories:
+  buildResources: resources
+  output: dist
+extraResources:
+  - from: resources/icon.png
+    to: icon.png
+  - from: resources/tray-icon.png
+    to: tray-icon.png
+files:
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!docs/*'
+  - '!tests/*'
+  - '!electron.vite.config.*'
+  - '!vitest.config.*'
+  - '!tsconfig*.json'
+  - 'out/**'
+asarUnpack:
+  - '**/node_modules/sherpa-onnx-node/**'
+  - '**/node_modules/sherpa-onnx-*/**'
+  - '**/node_modules/uiohook-napi/**'
+mac:
+  category: public.app-category.productivity
+  target:
+    - dmg
+    - zip
+  entitlementsInherit: resources/entitlements.mac.plist
+  extendInfo:
+    NSMicrophoneUsageDescription: VoxType 需要访问麦克风以进行全局语音输入。
+    NSAccessibilityUsageDescription: VoxType 需要辅助功能权限以监听全局快捷键并向当前输入框插入文本。
+win:
+  target:
+    - nsis
+    - portable
+    - zip
+  signAndEditExecutable: false
+  icon: resources/icon.png
+linux:
+  target:
+    - deb
+    - tar.gz
+  category: Utility
+  icon: resources/icon.png
+  maintainer: VoxType Team <voxtype@example.com>
