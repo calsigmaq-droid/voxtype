@@ -120,3 +120,7 @@ pnpm build
 - **macOS 提示“应用已损坏”或无法打开（未签名开发版）**：在终端执行 `xattr -cr /Applications/VoxType.app` 后重新打开。
 - **按下快捷键能识别但没有自动粘贴**：请检查系统辅助功能权限（macOS）或 `xdotool` / `wtype` 是否安装（Linux）。粘贴失败时，整理好的书面语会自动保留在剪贴板并在通知中心提醒你手动 `Cmd/Ctrl + V`。
 - **想在不配置 API Key 的情况下体验离线语音输入**：首次引导直接点击「暂不配置，先用本地轻量化离线 ASR」，然后前往「识别引擎与模型 → 本地离线 ONNX」下载 `SenseVoice-Small INT8`（支持国内镜像加速）。
+
+## 团队协作与贡献
+
+本项目由 **caishiqian** 负责，首版全链路工程由 **Manus AI** 作为核心执行者完成落地。团队成员参与开发、提交 PR 或发版前，请先阅读 [CONTRIBUTING.md](./CONTRIBUTING.md)。
