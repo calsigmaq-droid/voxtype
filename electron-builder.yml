@@ -1,6 +1,7 @@
 appId: com.voxtype.desktop
 productName: VoxType
 afterPack: scripts/after-pack.cjs
+npmRebuild: false
 compression: normal
 directories:
   buildResources: resources

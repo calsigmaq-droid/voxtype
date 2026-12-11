@@ -53,6 +53,7 @@ jobs:
           # When no Apple Developer certificate secret is provided, disable auto-discovery
           # so scripts/after-pack.cjs applies verified ad-hoc signing with entitlements before DMG creation.
           if [ -z "$CSC_LINK" ]; then
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
             export CSC_IDENTITY_AUTO_DISCOVERY=false
           fi
           pnpm exec electron-builder --mac dmg --arm64 --x64 --publish never
