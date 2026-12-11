@@ -83,15 +83,30 @@ VoxType 是一款跨应用桌面端全局语音输入产品。应用启动后静
 
 ![通知中心抽屉展开界面](docs/assets/05-notifications.png)
 
+## 实机实测样例（macOS Apple Silicon）
+
+下图为项目负责人 **caishiqian（蔡世前）** 在 macOS Apple Silicon 真机上的首次实测记录（位于「听写历史」页面）：
+
+![macOS Apple Silicon 真机 77 秒长语音听写实测记录](docs/assets/06-real-mac-test.png)
+
+### 样例参数与实测效果拆解
+
+- **运行配置**：OpenRouter 多模态大模型 `google/gemini-2.5-flash-lite` + 场景预设「通用书面语」+ 自定义全局快捷键 `Shift + Space`（组合键切换：按一次开启录音，再按一次结束）。
+- **77.0 秒长音频自动分段**：录音超过 45 秒后，本地 VAD 门控自动沿静音边界切块并拼接结果，长口述无超时中断。
+- **口语书面化对照**：
+  - 原始口语包含自然口头停顿与连接词（例如 `……Gemini 2.5 Flash。然后呢，我这边配置的全局快捷键是 Shift 加 Space……`）。
+  - 生成书面语自动剔除冗余填充词（如「然后呢，」），准确保留中英文混排专有名词（`VoxType`、`openrouter`、`API`、`Gemini 2.5 Flash`、`Shift`、`Space`、`OK over`）并补全清晰句读。
+- **可回溯与再加工**：每条历史记录同时保存整理后的书面语与「原始口语」折叠对照区，支持一键「复制文本」或「换风格重写」。
+
 ## 下载安装包
 
-已预构建的跨平台安装包可直接前往 [GitHub Releases](https://github.com/calsigmaq-droid/voxtype/releases) 下载（附 `SHA256SUMS.txt` 完整性校验文件）：
+已构建的跨平台安装包可直接前往 [GitHub Releases](https://github.com/calsigmaq-droid/voxtype/releases) 下载（附 SHA-256 完整性校验文件）。后续版本通过 `.github/workflows/release.yml` 在原生 `macos-latest`、`windows-latest`、`ubuntu-latest` Runner 上自动完成构建与 macOS 代码签名，macOS 直接提供 `.dmg` 安装镜像：
 
 | 平台与架构 | 预构建产物 | 安装与权限说明 |
 | --- | --- | --- |
-| Windows (x64) | `VoxType-0.1.0-win.zip` | 解压后运行 `VoxType.exe`；首次运行若被 SmartScreen 提示，点击「更多信息 → 仍要运行」 |
-| macOS Apple Silicon (M1–M4) | `VoxType-0.1.0-arm64-mac.zip` | 解压后将 `VoxType.app` 拖入「应用程序」；首次启动请在「系统设置 → 隐私与安全性」授予麦克风与辅助功能权限 |
-| macOS Intel (x64) | `VoxType-0.1.0-mac.zip` | 同上 |
+| Windows (x64) | `VoxType Setup 0.1.0.exe` / `VoxType-0.1.0-win.zip` | 运行安装向导或解压后运行 `VoxType.exe`；首次运行若被 SmartScreen 提示，点击「更多信息 → 仍要运行」 |
+| macOS Apple Silicon (M1–M4) | `VoxType-0.1.0-arm64.dmg`（及兼容包 `.zip`） | 打开 `.dmg` 将 `VoxType.app` 拖入「应用程序」；未公证版本首次启动请按下方 [macOS 立即解决方法](#常见问题) 执行解除隔离命令，并授予麦克风与辅助功能权限 |
+| macOS Intel (x64) | `VoxType-0.1.0.dmg`（及兼容包 `.zip`） | 同上 |
 | Linux (x64 / amd64) | `voxtype_0.1.0_amd64.deb` | `sudo apt install ./voxtype_0.1.0_amd64.deb`；X11 自动粘贴建议安装 `sudo apt install xdotool` |
 | Linux (arm64) | `voxtype_0.1.0_arm64.deb`、`voxtype-0.1.0-arm64.tar.gz` | `sudo apt install ./voxtype_0.1.0_arm64.deb`，或解压 `.tar.gz` 后直接运行 `voxtype` |
 
@@ -137,7 +152,7 @@ pnpm dist:mac
 pnpm dist:linux
 ```
 
-> 说明：由于 macOS 官方 `.dmg` 镜像制作工具（`hdiutil`）与 Apple 公证仅能在 macOS 宿主机运行，在 Linux 环境下打包会产出完整的 `.app` 压缩包（`.zip`），解压即可运行；如需已签名 `.dmg` 或 Windows NSIS `.exe` 安装向导，可在对应原生平台执行打包或通过仓库内置的 `.github/workflows/release.yml` 自动构建。
+> 说明：仓库内置的 `.github/workflows/release.yml` 会直接在原生 `macos-latest` Runner 上构建 `.dmg`（同时覆盖 Apple Silicon `arm64` 与 Intel `x64`），并在 `scripts/after-pack.cjs` 中自动执行带 `resources/entitlements.mac.plist` 的本地代码签名与严格校验；如果仓库 Secrets 中配置了 `CSC_LINK` / `CSC_KEY_PASSWORD`（Apple Developer ID 证书），则会无缝切换为正式签名与公证流程。
 
 ## 系统架构与核心源码目录
 
@@ -181,7 +196,15 @@ voxtype/
 
 ## 常见问题
 
-- **macOS 提示「应用已损坏」或无法打开（未签名开发版）**：在终端执行 `xattr -cr /Applications/VoxType.app` 后重新打开。
+- **macOS（特别是 Apple Silicon M1–M4）提示「“VoxType”已损坏，无法打开」——立即解决方法**：
+  原因有两个：一是浏览器下载的未公证应用会被 Gatekeeper 打上 `com.apple.quarantine` 隔离标记；二是 Apple Silicon 芯片强制校验代码签名，旧版跨平台 `.zip` 包未经过 macOS `codesign` 补签也会触发该提示。打开 macOS「终端（Terminal）」依次执行以下两条命令即可立即打开：
+
+  ```bash
+  xattr -cr /Applications/VoxType.app
+  codesign --force --deep --sign - /Applications/VoxType.app
+  ```
+
+  执行后双击「应用程序」中的 **VoxType**（或运行 `open /Applications/VoxType.app`）。若 `codesign` 提示安装命令行开发者工具（Xcode Command Line Tools），按弹窗安装后重试第二行即可；使用 GitHub Actions 原生 macOS `.dmg` 安装包时已完成内置临时签名，通常只需执行第一行 `xattr -cr /Applications/VoxType.app`。
 - **按下快捷键能识别但没有自动粘贴**：请检查系统辅助功能权限（macOS）或 `xdotool` / `wtype` 是否安装（Linux）。粘贴失败时，整理好的书面语会自动保留在剪贴板并在通知中心提醒你手动 `Cmd/Ctrl + V`。
 - **想在不配置 API Key 的情况下体验离线语音输入**：首次引导直接点击「暂不配置，使用本地轻量化离线 ASR」，然后前往「语音模型与 API → 本地离线 ONNX」下载 `SenseVoice-Small (INT8 ONNX)`（支持国内镜像加速）。
 

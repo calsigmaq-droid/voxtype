@@ -5,39 +5,167 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: '可选：填写已有或新建的 Release 标签（如 v0.1.0）以自动上传产物；留空则仅保留 Workflow Artifacts'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest
-            cmd: pnpm dist:mac
-          - os: windows-latest
-            cmd: pnpm dist:win
-          - os: ubuntu-latest
-            cmd: pnpm dist:linux
-
-    runs-on: ${{ matrix.os }}
+  build-mac:
+    name: Build macOS DMG (Apple Silicon & Intel)
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: pnpm/action-setup@v4
         with:
           version: 10
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
           cache: 'pnpm'
-      - run: pnpm install
-      - run: pnpm test
-      - run: ${{ matrix.cmd }}
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Typecheck and unit tests
+        run: |
+          pnpm typecheck
+          pnpm test
+
+      - name: Build application bundle
+        run: pnpm build
+
+      - name: Package & sign macOS DMG (arm64 + x64)
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # When no Apple Developer certificate secret is provided, disable auto-discovery
+          # so scripts/after-pack.cjs applies verified ad-hoc signing with entitlements before DMG creation.
+          if [ -z "$CSC_LINK" ]; then
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+          fi
+          pnpm exec electron-builder --mac dmg --arm64 --x64 --publish never
+
+      - name: Verify generated macOS DMG artifacts
+        run: ls -lh dist/*.dmg
+
       - uses: actions/upload-artifact@v4
         with:
-          name: voxtype-${{ matrix.os }}
+          name: voxtype-macos-dmg
+          path: dist/*.dmg
+
+  build-win:
+    name: Build Windows Installer (x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Typecheck and unit tests
+        run: |
+          pnpm typecheck
+          pnpm test
+
+      - name: Package Windows NSIS & ZIP
+        run: |
+          pnpm build
+          pnpm exec electron-builder --win nsis zip --x64 --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voxtype-windows
           path: |
-            dist/*.dmg
-            dist/*.zip
             dist/*.exe
+            dist/*.zip
+
+  build-linux:
+    name: Build Linux Packages (x64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Typecheck and unit tests
+        run: |
+          pnpm typecheck
+          pnpm test
+
+      - name: Package Linux DEB & tar.gz
+        run: |
+          pnpm build
+          pnpm exec electron-builder --linux deb tar.gz --x64 --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voxtype-linux
+          path: |
             dist/*.deb
             dist/*.tar.gz
+
+  publish-release:
+    name: Publish Assets to GitHub Release
+    needs: [build-mac, build-win, build-linux]
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Compute SHA-256 checksums
+        run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS-ci.txt
+          ls -lh
+          cat SHA256SUMS-ci.txt
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "Publishing assets to tag: $TAG"
+          if ! gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "${{ github.repository }}" --title "VoxType $TAG" --generate-notes
+          fi
+          gh release upload "$TAG" release-assets/* --repo "${{ github.repository }}" --clobber

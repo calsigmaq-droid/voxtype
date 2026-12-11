@@ -27,15 +27,25 @@ mac:
   category: public.app-category.productivity
   target:
     - dmg
-    - zip
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: resources/entitlements.mac.plist
   entitlementsInherit: resources/entitlements.mac.plist
   extendInfo:
     NSMicrophoneUsageDescription: VoxType 需要访问麦克风以进行全局语音输入。
     NSAccessibilityUsageDescription: VoxType 需要辅助功能权限以监听全局快捷键并向当前输入框插入文本。
+dmg:
+  title: VoxType ${version}
+  contents:
+    - x: 140
+      y: 180
+    - x: 420
+      y: 180
+      type: link
+      path: /Applications
 win:
   target:
     - nsis
-    - portable
     - zip
   signAndEditExecutable: false
   icon: resources/icon.png
